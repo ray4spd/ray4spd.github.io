@@ -1,97 +1,106 @@
 /*!
-    Title: Dev Portfolio Template
-    Version: 1.2.2
-    Last Change: 03/25/2020
-    Author: Ryan Fitzgerald
-    Repo: https://github.com/RyanFitzgerald/devportfolio-template
-    Issues: https://github.com/RyanFitzgerald/devportfolio-template/issues
-
-    Description: This file contains all the scripts associated with the single-page
-    portfolio website.
+    Portfolio scripts: theme toggle, mobile menu, nav state, scroll reveal.
 */
 
-(function($) {
+(function () {
+    var root = document.documentElement;
+    root.classList.add('js');
 
-    // Remove no-js class
-    $('html').removeClass('no-js');
+    // Footer year
+    var year = document.getElementById('year');
+    if (year) year.textContent = new Date().getFullYear();
 
-    // Animate to section when nav is clicked
-    $('header a').click(function(e) {
+    // Theme toggle (initial theme is set inline in <head> to avoid a flash)
+    var themeToggle = document.getElementById('theme-toggle');
+    if (themeToggle) {
+        themeToggle.addEventListener('click', function () {
+            var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            root.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+        });
+    }
 
-        // Treat as normal link if no-scroll class
-        if ($(this).hasClass('no-scroll')) return;
-
-        e.preventDefault();
-        var heading = $(this).attr('href');
-        var scrollDistance = $(heading).offset().top;
-
-        $('html, body').animate({
-            scrollTop: scrollDistance + 'px'
-        }, Math.abs(window.pageYOffset - $(heading).offset().top) / 1);
-
-        // Hide the menu once clicked if mobile
-        if ($('header').hasClass('active')) {
-            $('header, body').removeClass('active');
+    // Follow system changes until the visitor picks a theme explicitly
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        if (!localStorage.getItem('theme')) {
+            root.setAttribute('data-theme', e.matches ? 'dark' : 'light');
         }
     });
 
-    // Scroll to top
-    $('#to-top').click(function() {
-        $('html, body').animate({
-            scrollTop: 0
-        }, 500);
-    });
+    // Mobile menu
+    var menuToggle = document.getElementById('menu-toggle');
+    var menu = document.getElementById('menu');
 
-    // Scroll to first element
-    $('#lead-down span').click(function() {
-        var scrollDistance = $('#lead').next().offset().top;
-        $('html, body').animate({
-            scrollTop: scrollDistance + 'px'
-        }, 500);
-    });
+    function setMenu(open) {
+        menu.classList.toggle('open', open);
+        document.body.classList.toggle('menu-open', open);
+        menuToggle.setAttribute('aria-expanded', String(open));
+        menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    }
 
-    // Create timeline
-    $('#experience-timeline').each(function() {
-
-        $this = $(this); // Store reference to this
-        $userContent = $this.children('div'); // user content
-
-        // Create each timeline block
-        $userContent.each(function() {
-            $(this).addClass('vtimeline-content').wrap('<div class="vtimeline-point"><div class="vtimeline-block"></div></div>');
+    if (menuToggle && menu) {
+        menuToggle.addEventListener('click', function () {
+            setMenu(!menu.classList.contains('open'));
         });
-
-        // Add icons to each block
-        $this.find('.vtimeline-point').each(function() {
-            $(this).prepend('<div class="vtimeline-icon"><i class="fa fa-map-marker"></i></div>');
+        menu.addEventListener('click', function (e) {
+            if (e.target.tagName === 'A') setMenu(false);
         });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') setMenu(false);
+        });
+    }
 
-        // Add dates to the timeline if exists
-        $this.find('.vtimeline-content').each(function() {
-            var date = $(this).data('date');
-            if (date) { // Prepend if exists
-                $(this).parent().prepend('<span class="vtimeline-date">'+date+'</span>');
+    var nav = document.getElementById('nav');
+
+    if (!('IntersectionObserver' in window)) {
+        nav.classList.add('scrolled');
+        document.querySelectorAll('.reveal').forEach(function (el) {
+            el.classList.add('visible');
+        });
+        return;
+    }
+
+    // Nav border once the top of the hero leaves the viewport
+    // (observer instead of a scroll listener: no work on every scroll frame)
+    var sentinel = document.createElement('div');
+    sentinel.setAttribute('aria-hidden', 'true');
+    sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:10px;pointer-events:none';
+    document.body.prepend(sentinel);
+    new IntersectionObserver(function (entries) {
+        nav.classList.toggle('scrolled', !entries[0].isIntersecting);
+    }).observe(sentinel);
+
+    // Reveal sections as they scroll into view
+    var revealObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+                revealObserver.unobserve(entry.target);
             }
         });
+    }, { rootMargin: '0px 0px -10% 0px' });
 
+    document.querySelectorAll('.reveal').forEach(function (el) {
+        revealObserver.observe(el);
     });
 
-    // Open mobile menu
-    $('#mobile-menu-open').click(function() {
-        $('header, body').addClass('active');
+    // Highlight the nav link for the section in view
+    var links = {};
+    document.querySelectorAll('.nav-links a').forEach(function (a) {
+        links[a.getAttribute('href').slice(1)] = a;
     });
 
-    // Close mobile menu
-    $('#mobile-menu-close').click(function() {
-        $('header, body').removeClass('active');
-    });
-
-    // Load additional projects
-    $('#view-more-projects').click(function(e){
-        e.preventDefault();
-        $(this).fadeOut(300, function() {
-            $('#more-projects').fadeIn(300);
+    var sectionObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            var link = links[entry.target.id];
+            if (link && entry.isIntersecting) {
+                Object.keys(links).forEach(function (k) { links[k].classList.remove('active'); });
+                link.classList.add('active');
+            }
         });
-    });
+    }, { rootMargin: '-45% 0px -50% 0px' });
 
-})(jQuery);
+    document.querySelectorAll('main section[id]').forEach(function (s) {
+        sectionObserver.observe(s);
+    });
+})();
