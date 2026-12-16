@@ -29,7 +29,7 @@ gulp.task('scripts', function() {
 gulp.task('styles', function () {
     return gulp.src('./scss/styles.scss')
         .pipe(wait(250))
-        .pipe(sass({outputStyle: 'compressed'}).on('error', sass.logError))
+        .pipe(sass({style: 'compressed'}).on('error', sass.logError))
         .pipe(gulp.dest('./css'));
 });
 
